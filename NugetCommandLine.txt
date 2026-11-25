@@ -1,0 +1,7 @@
+Remove-Item -Recurse -Force "$env:USERPROFILE\.nuget\packages\adt.devdailykit\1.1.0" -ErrorAction SilentlyContinue
+
+dotnet pack src/ADT.DevDailyKit/ADT.DevDailyKit.csproj -c Release -o F:\DevProjects\Labs\MyPackged_Nugets
+
+dotnet restore ConsumerAppTest\ConsumerAppTest.csproj --no-cache --source F:\DevProjects\Labs\\MyPackged_Nugets --source https://api.nuget.org/v3/index.json
+
+dotnet build ConsumerAppTest\ConsumerAppTest.csproj --no-incremental

@@ -1,0 +1,62 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <RootNamespace>DDKit</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <PackageId>ADT.DevDailyKit</PackageId>
+    <Version>1.1.0</Version>
+    <Authors>Mazen Qasem</Authors>
+    <Company>AdenDevTech</Company>
+    <Description>ASP.NET Core developer toolkit for .NET 8+ and .NET 10 providing DI access via IDDKit, Roslyn source-generated typed appsettings.json and .env sections with save support, and DataTable, mapping, session/cookie, HTML, enum, paging, and JSON helpers.</Description>
+    <PackageTags>aspnet-core;dotnet8;dotnet10;source-generator;appsettings;dotenv;helpers;ddkit</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/AdenDev-Asp/ADT.DevDailyKit</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/AdenDev-Asp/ADT.DevDailyKit.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+
+    <!-- Build the generator for packing without running it against the library's own settings. -->
+    <ProjectReference Include="..\ADT.DevDailyKit.Generator\ADT.DevDailyKit.Generator.csproj"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Bundle generator DLL into NuGet analyzers folder -->
+    <None Include="..\ADT.DevDailyKit.Generator\bin\$(Configuration)\netstandard2.0\ADT.DevDailyKit.Generator.dll"
+          Pack="true"
+          PackagePath="analyzers/dotnet/cs"
+          Visible="false" />
+
+    <!-- Auto-wire the consumer's appsettings.json and .env for source generation. -->
+    <None Include="buildTransitive\ADT.DevDailyKit.targets"
+          Pack="true"
+          PackagePath="buildTransitive/ADT.DevDailyKit.targets" />
+  </ItemGroup>
+  <!-- Keep local dev/test config files out of the NuGet package -->
+  <ItemGroup>
+    <Content CopyToOutputDirectory="Never" Pack="false" Update="appsettings*.json;.env;.env.*" />
+    <None CopyToOutputDirectory="Never" Pack="false" Update="appsettings*.json;.env;.env.*" />
+  </ItemGroup>
+
+  <!-- Pack README, icon, and MSBuild targets -->
+  <ItemGroup>
+    <None Condition="Exists('README.md')" Include="README.md" Pack="true" PackagePath="\" />
+    <None Condition="!Exists('README.md') and Exists('..\..\README.md')" Include="..\..\README.md" Pack="true" PackagePath="\" />
+
+    <None Condition="Exists('icon.png')" Include="icon.png" Pack="true" PackagePath="\" />
+    <None Condition="!Exists('icon.png') and Exists('..\..\icon.png')" Include="..\..\icon.png" Pack="true" PackagePath="\" />
+
+  </ItemGroup>
+
+</Project>

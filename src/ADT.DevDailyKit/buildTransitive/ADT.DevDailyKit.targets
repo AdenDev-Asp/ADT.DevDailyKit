@@ -1,0 +1,16 @@
+﻿<Project>
+  <ItemGroup>
+    <AdditionalFiles Include="$(DDKitAppSettingsPath)"
+                     Condition="'$(DDKitAppSettingsPath)' != '' and Exists('$(DDKitAppSettingsPath)')"
+                     Visible="false" />
+    <AdditionalFiles Include="$(MSBuildProjectDirectory)\appsettings.json"
+                     Condition="'$(DDKitAppSettingsPath)' == '' and Exists('$(MSBuildProjectDirectory)\appsettings.json')"
+                     Visible="false" />
+    <AdditionalFiles Include="$(DDKitEnvPath)"
+                     Condition="'$(DDKitEnvPath)' != '' and Exists('$(DDKitEnvPath)')"
+                     Visible="false" />
+    <AdditionalFiles Include="$(MSBuildProjectDirectory)\.env"
+                     Condition="'$(DDKitEnvPath)' == '' and Exists('$(MSBuildProjectDirectory)\.env')"
+                     Visible="false" />
+  </ItemGroup>
+</Project>
