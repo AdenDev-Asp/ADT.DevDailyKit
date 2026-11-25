@@ -112,6 +112,11 @@ public static class DDKitServiceCollectionExtensions
         services.AddSingleton<IEnumService, EnumService>();
         services.AddSingleton<IPagingService>(_ => new PagingService(options.DefaultPageSize, options.MaxPageSize));
         services.AddSingleton<IJsonService, JsonService>();
+        services.AddSingleton<IEmailService, EmailService>();
+        services.AddSingleton<IPdfReportService, PdfReportService>();
+        services.AddSingleton<IEncodingUtilityService, EncodingUtilityService>();
+        services.AddSingleton<ITimeZoneService, TimeZoneService>();
+        services.AddSingleton<IQrCodeService, QrCodeService>();
 
         services.AddScoped<IDDKit<TAppSettings, TEnv>>(sp =>
         {
@@ -131,6 +136,11 @@ public static class DDKitServiceCollectionExtensions
                 enums: sp.GetRequiredService<IEnumService>(),
                 paging: sp.GetRequiredService<IPagingService>(),
                 json: jsonService,
+                email: sp.GetRequiredService<IEmailService>(),
+                pdfReports: sp.GetRequiredService<IPdfReportService>(),
+                encoding: sp.GetRequiredService<IEncodingUtilityService>(),
+                timeZones: sp.GetRequiredService<ITimeZoneService>(),
+                qrCodes: sp.GetRequiredService<IQrCodeService>(),
                 persistAppSettingsAsync: (app, ct) => PersistAppSettingsAsync(app, options.AppSettingsPath, ct),
                 persistEnvAsync: (envSec, ct) => PersistEnvAsync(envSec, options.EnvFilePath, ct),
                 reloadAsync: ct => ReloadConfigAsync(configuration, options, appSettingsSection, envSection, ct));

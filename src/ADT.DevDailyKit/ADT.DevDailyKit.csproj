@@ -11,8 +11,8 @@
     <Version>1.1.0</Version>
     <Authors>Mazen Qasem</Authors>
     <Company>AdenDevTech</Company>
-    <Description>ASP.NET Core developer toolkit for .NET 8+ and .NET 10 providing DI access via IDDKit, Roslyn source-generated typed appsettings.json and .env sections with save support, and DataTable, mapping, session/cookie, HTML, enum, paging, and JSON helpers.</Description>
-    <PackageTags>aspnet-core;dotnet8;dotnet10;source-generator;appsettings;dotenv;helpers;ddkit</PackageTags>
+    <Description>ASP.NET Core developer toolkit for .NET 8+ and .NET 10 providing DI access via IDDKit, source-generated typed configuration, data and mapping helpers, session/cookie, HTML, email, RDLC PDF, JWT, time-zone, QR, enum, paging, and JSON services.</Description>
+    <PackageTags>aspnet-core;dotnet8;dotnet10;source-generator;appsettings;dotenv;helpers;email;jwt;rdlc;ddkit</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/AdenDev-Asp/ADT.DevDailyKit</PackageProjectUrl>
     <RepositoryUrl>https://github.com/AdenDev-Asp/ADT.DevDailyKit.git</RepositoryUrl>
@@ -24,6 +24,9 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="QRCoder" Version="1.8.1" />
+    <PackageReference Include="ReportViewerCore.NETCore" Version="15.1.33" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
 
     <!-- Build the generator for packing without running it against the library's own settings. -->
     <ProjectReference Include="..\ADT.DevDailyKit.Generator\ADT.DevDailyKit.Generator.csproj"

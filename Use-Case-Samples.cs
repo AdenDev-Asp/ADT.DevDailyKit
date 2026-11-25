@@ -80,6 +80,37 @@ string? theme = sessionCookieService.GetCookie("theme");
 sessionCookieService.DeleteCookie("theme");
 }
 
+Category: PortableServices
+{
+// Build the claims in the app; the toolkit signs exactly this caller-supplied set.
+var claims = new[]
+{
+    new Claim("sub", userId),
+    new Claim("tenant", tenantId)
+};
+string jwt = ddKit.encoding.CreateJwtToken(claims, signingKey, issuer, audience, DateTime.UtcNow.AddMinutes(30));
+
+// Compose email and attachments in the app; SMTP settings are supplied when sending.
+using var message = new MailMessage(fromAddress, recipient, subject, htmlBody) { IsBodyHtml = true };
+await ddKit.email.SendAsync(message, new SmtpEmailOptions
+{
+    Host = smtpHost,
+    Port = smtpPort,
+    EnableSsl = true,
+    Credentials = new NetworkCredential(smtpUser, smtpPassword)
+});
+
+// The caller chooses its report file, data, destination folder, and optional output name.
+string pdfPath = await ddKit.pdfReports.GeneratePdfAsync(
+    rdlcPath,
+    new[] { new ReportDataSource("ReportData", reportRows) },
+    outputFolder,
+    outputFileName: "Report-2026-001");
+
+DateTimeOffset localTime = ddKit.timeZones.FromUtc(DateTimeOffset.UtcNow, userTimeZone);
+string qrDataUri = ddKit.qrCodes.CreatePngDataUri("https://example.com");
+}
+
 Category: JsonService [Tested] 
 {
 // Assuming injected: IJsonService jsonService

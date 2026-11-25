@@ -43,6 +43,21 @@ public interface IDDKit
     /// <summary>Gets the service for JSON serialization and deserialization.</summary>
     IJsonService json { get; }
 
+    /// <summary>Gets the service for sending caller-composed SMTP messages.</summary>
+    IEmailService email { get; }
+
+    /// <summary>Gets the service for generating PDFs from RDLC reports.</summary>
+    IPdfReportService pdfReports { get; }
+
+    /// <summary>Gets the service for creating JWTs and secure random tokens.</summary>
+    IEncodingUtilityService encoding { get; }
+
+    /// <summary>Gets the service for caller-selected time-zone conversions.</summary>
+    ITimeZoneService timeZones { get; }
+
+    /// <summary>Gets the service for generating QR code images.</summary>
+    IQrCodeService qrCodes { get; }
+
     /// <summary>Persists the current appsettings values.</summary>
     /// <param name="cancellationToken">A token used to cancel the persistence operation.</param>
     /// <returns>A task that represents the asynchronous save operation.</returns>
@@ -90,6 +105,11 @@ public class DDKitRoot : IDDKit
     /// <param name="enums">The enum helper service.</param>
     /// <param name="paging">The pagination service.</param>
     /// <param name="json">The JSON serialization service.</param>
+    /// <param name="email">The SMTP email service.</param>
+    /// <param name="pdfReports">The RDLC PDF rendering service.</param>
+    /// <param name="encoding">The token and encoding utility service.</param>
+    /// <param name="timeZones">The time-zone conversion service.</param>
+    /// <param name="qrCodes">The QR code generation service.</param>
     /// <param name="persistAppSettingsAsync">Optional callback used to persist appsettings.</param>
     /// <param name="persistEnvAsync">Optional callback used to persist environment values.</param>
     /// <param name="reloadAsync">Optional callback used to reload configuration values.</param>
@@ -103,6 +123,11 @@ public class DDKitRoot : IDDKit
         IEnumService enums,
         IPagingService paging,
         IJsonService json,
+        IEmailService email,
+        IPdfReportService pdfReports,
+        IEncodingUtilityService encoding,
+        ITimeZoneService timeZones,
+        IQrCodeService qrCodes,
         Func<IDDKitAppSettingsSection, CancellationToken, Task>? persistAppSettingsAsync = null,
         Func<IDDKitEnvSection, CancellationToken, Task>? persistEnvAsync = null,
         Func<CancellationToken, Task>? reloadAsync = null)
@@ -116,6 +141,11 @@ public class DDKitRoot : IDDKit
         this.enums = enums ?? throw new ArgumentNullException(nameof(enums));
         this.paging = paging ?? throw new ArgumentNullException(nameof(paging));
         this.json = json ?? throw new ArgumentNullException(nameof(json));
+        this.email = email ?? throw new ArgumentNullException(nameof(email));
+        this.pdfReports = pdfReports ?? throw new ArgumentNullException(nameof(pdfReports));
+        this.encoding = encoding ?? throw new ArgumentNullException(nameof(encoding));
+        this.timeZones = timeZones ?? throw new ArgumentNullException(nameof(timeZones));
+        this.qrCodes = qrCodes ?? throw new ArgumentNullException(nameof(qrCodes));
 
         _persistAppSettingsAsync = persistAppSettingsAsync ?? ((_, _) => Task.CompletedTask);
         _persistEnvAsync = persistEnvAsync ?? ((_, _) => Task.CompletedTask);
@@ -150,6 +180,21 @@ public class DDKitRoot : IDDKit
     public IJsonService json { get; }
 
     /// <inheritdoc />
+    public IEmailService email { get; }
+
+    /// <inheritdoc />
+    public IPdfReportService pdfReports { get; }
+
+    /// <inheritdoc />
+    public IEncodingUtilityService encoding { get; }
+
+    /// <inheritdoc />
+    public ITimeZoneService timeZones { get; }
+
+    /// <inheritdoc />
+    public IQrCodeService qrCodes { get; }
+
+    /// <inheritdoc />
     public Task SaveAppSettingsAsync(CancellationToken cancellationToken = default)
         => _persistAppSettingsAsync(appSettings, cancellationToken);
 
@@ -182,6 +227,11 @@ public sealed class DDKitRoot<TAppSettings, TEnv> : DDKitRoot, IDDKit<TAppSettin
     /// <param name="enums">The enum helper service.</param>
     /// <param name="paging">The pagination service.</param>
     /// <param name="json">The JSON serialization service.</param>
+    /// <param name="email">The SMTP email service.</param>
+    /// <param name="pdfReports">The RDLC PDF rendering service.</param>
+    /// <param name="encoding">The token and encoding utility service.</param>
+    /// <param name="timeZones">The time-zone conversion service.</param>
+    /// <param name="qrCodes">The QR code generation service.</param>
     /// <param name="persistAppSettingsAsync">Callback used to persist appsettings.</param>
     /// <param name="persistEnvAsync">Callback used to persist environment values.</param>
     /// <param name="reloadAsync">Callback used to reload configuration values.</param>
@@ -195,10 +245,16 @@ public sealed class DDKitRoot<TAppSettings, TEnv> : DDKitRoot, IDDKit<TAppSettin
         IEnumService enums,
         IPagingService paging,
         IJsonService json,
+        IEmailService email,
+        IPdfReportService pdfReports,
+        IEncodingUtilityService encoding,
+        ITimeZoneService timeZones,
+        IQrCodeService qrCodes,
         Func<IDDKitAppSettingsSection, CancellationToken, Task> persistAppSettingsAsync,
         Func<IDDKitEnvSection, CancellationToken, Task> persistEnvAsync,
         Func<CancellationToken, Task> reloadAsync)
         : base(appSettings, env, dataTable, mapper, sessionCookie, html, enums, paging, json,
+            email, pdfReports, encoding, timeZones, qrCodes,
             persistAppSettingsAsync, persistEnvAsync, reloadAsync)
     {
         TypedAppSettings = appSettings;

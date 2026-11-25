@@ -5,7 +5,7 @@ A lightweight, high-productivity ASP.NET Core developer toolkit (`.NET 8+`) pair
 It provides:
 - **Explicit, predictable DI registration (`IDDKit`)** via `builder.Services.AddDDKit(...)` paired with MSBuild `.targets` (`build` & `buildTransitive`) for source-generated config discovery
 - **Strongly-typed, mutable configuration (`appSettings` & `env`)** with file persistence (`SaveAppSettingsAsync()` / `SaveEnvAsync()`)
-- **Everyday helper services** grouped cleanly on `IDDKit` (`dataTable`, `mapper`, `sessionCookie`, `html`, `enums`, `paging`, `json`)
+- **Reusable helper services** grouped cleanly on `IDDKit`, including data conversion, mapping, session/cookies, HTML, enums, paging, JSON, mail, PDF reports, tokens, time zones, and QR codes
 
 ---
 
@@ -13,7 +13,7 @@ It provides:
 
 | Layer | Target Framework | Dependencies & Maintenance Notes |
 | :--- | :--- | :--- |
-| **Runtime (`ADT.DevDailyKit`)** | `.NET 8+` (`net8.0`, `net10.0`) | Relies on `Microsoft.AspNetCore.App` and built-in .NET runtime libraries (`System.Text.Json`, `System.Data`, `Microsoft.AspNetCore.Http`). |
+| **Runtime (`ADT.DevDailyKit`)** | `.NET 8+` (`net8.0`, `net10.0`) | Uses `Microsoft.AspNetCore.App` plus `QRCoder`, `ReportViewerCore.NETCore` (RDLC-to-PDF), and `System.IdentityModel.Tokens.Jwt`; SMTP, cryptography, data handling, and time-zone conversion use .NET APIs. |
 | **Source Generator (`ADT.DevDailyKit.Generator`)** | `netstandard2.0` | Uses `Microsoft.CodeAnalysis.CSharp` and `Microsoft.CodeAnalysis.Analyzers` (`PrivateAssets="all"`). **Zero external JSON dependencies**—uses a built-in comment-aware parser (`//` and `/* */`) so consumers avoid JSON/host assembly conflicts. |
 
 ---
@@ -96,7 +96,7 @@ export DDKIT_ENV_PATH="/app/config/.env"
 
 ---
 
-## Use Cases & Code Examples for All 9 Services
+## Use Cases & Code Examples for All Toolkit Services
 
 ### 1. `ddKit.appSettings`
 
@@ -315,6 +315,74 @@ app.MapGet("/items", (IDDKit ddKit, List<string> allItems, int page = 1, int pag
 
 *Key Notes:*
 - Clamping `pageSize` protects endpoints from accidental huge payloads or memory spikes.
+
+## Additional Portable Services
+
+These services accept application-specific values from the caller instead of embedding template assumptions such as fixed claims, report locations, database providers, SMTP identities, or time-zone offsets.
+
+### `ddKit.encoding`
+
+Build the complete claim set in the consuming application, then pass it to the JWT utility. The utility does not add application-specific identity, role, or session claims.
+
+```csharp
+var claims = new[]
+{
+    new Claim("sub", userId),
+    new Claim("tenant", tenantId)
+};
+
+string jwt = ddKit.encoding.CreateJwtToken(
+    claims,
+    signingKey,
+    issuer,
+    audience,
+    DateTime.UtcNow.AddMinutes(30));
+```
+
+`signingKey` must contain at least 32 UTF-8 bytes and the expiration must be UTC. The service also provides cryptographically random numeric OTPs and Base64 refresh tokens. Keep signing keys in a secure configuration provider.
+
+### `ddKit.email`
+
+Compose the message, sender identity, recipients, body, and attachments in the app; provide SMTP connection settings to the toolkit when sending:
+
+```csharp
+using var message = new MailMessage(fromAddress, recipient, subject, htmlBody)
+{
+    IsBodyHtml = true
+};
+message.Attachments.Add(new Attachment(attachmentPath));
+
+await ddKit.email.SendAsync(message, new SmtpEmailOptions
+{
+    Host = smtpHost,
+    Port = smtpPort,
+    EnableSsl = true,
+    Credentials = new NetworkCredential(smtpUser, smtpPassword)
+});
+```
+
+The caller owns and disposes the `MailMessage` and its attachments. SMTP and message errors are surfaced to the caller.
+
+### `ddKit.pdfReports`
+
+Supply the RDLC file, its data sources, and the output folder. The toolkit creates a timestamped PDF name by default; an optional name can override it. A `.pdf` extension is added when missing, and existing files are preserved by generating a suffixed name.
+
+```csharp
+string pdfPath = await ddKit.pdfReports.GeneratePdfAsync(
+    Path.Combine(environment.WebRootPath, "Reports", "Invoice.rdlc"),
+    new[] { new ReportDataSource("InvoiceData", invoiceRows) },
+    Path.Combine(environment.WebRootPath, "Downloads"),
+    outputFileName: "Invoice-2026-0042");
+```
+
+### `ddKit.timeZones` and `ddKit.qrCodes`
+
+Time conversion requires the caller to choose the appropriate `TimeZoneInfo`; QR generation accepts arbitrary text and a sizing choice:
+
+```csharp
+DateTimeOffset localTime = ddKit.timeZones.FromUtc(DateTimeOffset.UtcNow, userTimeZone);
+string qrDataUri = ddKit.qrCodes.CreatePngDataUri("https://example.com", pixelsPerModule: 12);
+```
 
 ### 9. `ddKit.json`
 

@@ -38,6 +38,11 @@ public sealed class DDKitRegistrationAndPersistenceTests
         Assert.Equal("Registration test", typed.appSettings.AppName);
         Assert.True(typed.appSettings.Features.EnableNewCheckout);
         Assert.Same(typed.dataTable, scope.ServiceProvider.GetRequiredService<IDataTableService>());
+        Assert.Same(typed.email, scope.ServiceProvider.GetRequiredService<IEmailService>());
+        Assert.Same(typed.pdfReports, scope.ServiceProvider.GetRequiredService<IPdfReportService>());
+        Assert.Same(typed.encoding, scope.ServiceProvider.GetRequiredService<IEncodingUtilityService>());
+        Assert.Same(typed.timeZones, scope.ServiceProvider.GetRequiredService<ITimeZoneService>());
+        Assert.Same(typed.qrCodes, scope.ServiceProvider.GetRequiredService<IQrCodeService>());
     }
 
     [Fact]
