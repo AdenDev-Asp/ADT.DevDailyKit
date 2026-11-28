@@ -11,9 +11,23 @@ using Xunit;
 
 namespace DDKit.Tests;
 
+public sealed class WindowsOnlyFactAttribute : FactAttribute
+{
+    public WindowsOnlyFactAttribute()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Skip = "ReportViewerCore.NETCore relies on System.Drawing.Common (GDI+), which is only supported on Windows.";
+        }
+    }
+}
+
 public sealed class PortableUtilityServicesTests
 {
-    [Fact]
+
+
+
+    [WindowsOnlyFact]
     public void CreateJwtToken_UsesOnlyCallerSuppliedClaims()
     {
         var service = CreateEncodingService();
@@ -39,7 +53,7 @@ public sealed class PortableUtilityServicesTests
         Assert.Equal(expiresUtc, parsed.ValidTo);
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void TokenGenerators_ReturnRequestedCryptographicTokenLengths()
     {
         var service = CreateEncodingService();
@@ -52,7 +66,7 @@ public sealed class PortableUtilityServicesTests
         Assert.Equal(48, refreshBytes.Length);
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void CreateJwtToken_UsesCallerConfiguration_AndExpiredPrincipalCanBeValidated()
     {
         var service = CreateEncodingService();
@@ -78,7 +92,7 @@ public sealed class PortableUtilityServicesTests
         Assert.True(newJwt.ValidTo > DateTime.UtcNow);
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void GetPrincipalFromExpiredToken_RejectsWrongSigningConfiguration()
     {
         var service = CreateEncodingService();
@@ -99,7 +113,7 @@ public sealed class PortableUtilityServicesTests
         Assert.ThrowsAny<SecurityTokenException>(() => service.GetPrincipalFromExpiredToken(token, wrongConfiguration));
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void EncodingProtect_UsesTheExistingQueryProtectionPurpose()
     {
         var codec = new Mock<IHtmlCodecService>();
@@ -113,7 +127,7 @@ public sealed class PortableUtilityServicesTests
         codec.Verify(service => service.UnprotectQuery("protected-payload"), Times.Once);
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void TimeZoneService_ConvertsUsingTheSuppliedTimeZone()
     {
         var service = new TimeZoneService();
@@ -127,7 +141,7 @@ public sealed class PortableUtilityServicesTests
         Assert.Equal(utc, convertedBack);
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void QrCodeService_ReturnsPngDataUri()
     {
         var service = new QrCodeService();
@@ -139,7 +153,7 @@ public sealed class PortableUtilityServicesTests
         Assert.Equal(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, png[..8]);
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public async Task EmailService_ReportsInvalidSmtpConfiguration()
     {
         var service = new EmailService();
@@ -148,7 +162,7 @@ public sealed class PortableUtilityServicesTests
         await Assert.ThrowsAsync<ArgumentException>(() => service.SendAsync(message, new SmtpEmailOptions()));
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public async Task PdfReportService_ReportsMissingReportFile()
     {
         var service = new PdfReportService();
@@ -160,7 +174,7 @@ public sealed class PortableUtilityServicesTests
             Path.GetTempPath()));
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public async Task PdfReportService_UsesSuppliedReportFolderAndOutputName()
     {
         string root = Path.Combine(Path.GetTempPath(), $"ddkit_pdf_{Guid.NewGuid():N}");
