@@ -1,0 +1,72 @@
+name: Build & Deploy MVC Dashboard Snapshot
+
+on:
+  push:
+    branches: [ master ]
+    paths:
+      - 'samples/DevDailyKitMvcDemo/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Snapshot MVC & Deploy to Pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 & 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Render MVC Dashboard to static _site folder
+        run: |
+          mkdir -p _site
+          cp -r samples/DevDailyKitMvcDemo/wwwroot/* _site/ 2>/dev/null || true
+
+          dotnet run --project samples/DevDailyKitMvcDemo/DevDailyKitMvcDemo.csproj \
+            --configuration Release \
+            --urls "http://127.0.0.1:5055" &
+          APP_PID=$!
+
+          # Wait until the MVC server responds, capture rendered HTML, then stop server
+          for i in $(seq 1 30); do
+            if curl -sSf http://127.0.0.1:5055/ > _site/index.html; then
+              break
+            fi
+            sleep 1
+          done
+
+          kill $APP_PID || true
+
+          # Rewrite root-relative asset paths (/css/..., /js/...) for project subpath hosting
+          sed -i 's|href="/|href="./|g; s|src="/|src="./|g' _site/index.html
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './_site'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
