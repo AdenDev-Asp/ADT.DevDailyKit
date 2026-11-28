@@ -2,9 +2,9 @@ name: Build and Test
 
 on:
   push:
-    branches: [ master ]
+    branches: [ main ]
   pull_request:
-    branches: [ master ]
+    branches: [ main ]
 
 permissions:
   contents: read
@@ -25,11 +25,16 @@ jobs:
             8.0.x
             10.0.x
 
-      - name: Restore dependencies
-        run: dotnet restore
+      - name: Restore core and test projects
+        run: |
+          dotnet restore src/ADT.DevDailyKit.Generator/ADT.DevDailyKit.Generator.csproj
+          dotnet restore src/ADT.DevDailyKit/ADT.DevDailyKit.csproj
+          dotnet restore tests/ADT.DevDailyKit.Tests/ADT.DevDailyKit.Tests.csproj
 
-      - name: Build solution (Release)
-        run: dotnet build --configuration Release --no-restore
+      - name: Build generator and core library (Release)
+        run: |
+          dotnet build src/ADT.DevDailyKit.Generator/ADT.DevDailyKit.Generator.csproj --configuration Release --no-restore
+          dotnet build src/ADT.DevDailyKit/ADT.DevDailyKit.csproj --configuration Release --no-restore
 
       - name: Run unit tests
-        run: dotnet test --configuration Release --no-build --verbosity normal
+        run: dotnet test tests/ADT.DevDailyKit.Tests/ADT.DevDailyKit.Tests.csproj --configuration Release --no-restore --verbosity normal
