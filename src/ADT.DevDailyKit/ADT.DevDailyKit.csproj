@@ -8,15 +8,23 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
     <PackageId>ADT.DevDailyKit</PackageId>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <Authors>Mazen Qasem</Authors>
     <Company>AdenDevTech</Company>
     <Description>ASP.NET Core developer toolkit for .NET 8+ and .NET 10 providing DI access via IDDKit, source-generated typed configuration, data and mapping helpers, session/cookie, HTML, email, RDLC PDF, JWT, time-zone, QR, enum, paging, and JSON services.</Description>
     <PackageTags>aspnet-core;dotnet8;dotnet10;source-generator;appsettings;dotenv;helpers;email;jwt;rdlc;ddkit</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/AdenDev-Asp/ADT.DevDailyKit</PackageProjectUrl>
+
+    <!-- Live showcase dashboard & GitHub repository links -->
+    <PackageProjectUrl>https://adendev-asp.github.io/ADT.DevDailyKit/</PackageProjectUrl>
     <RepositoryUrl>https://github.com/AdenDev-Asp/ADT.DevDailyKit.git</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
+    <RepositoryBranch>master</RepositoryBranch>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PackageReleaseNotes>https://github.com/AdenDev-Asp/ADT.DevDailyKit/releases/tag/v$(Version)</PackageReleaseNotes>
 
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>icon.png</PackageIcon>
@@ -24,28 +32,27 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.Build.Tasks.Git" Version="10.0.115">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="8.0.0" PrivateAssets="all" />
     <PackageReference Include="QRCoder" Version="1.8.1" />
     <PackageReference Include="ReportViewerCore.NETCore" Version="15.1.33" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
 
     <!-- Build the generator for packing without running it against the library's own settings. -->
-    <ProjectReference Include="..\ADT.DevDailyKit.Generator\ADT.DevDailyKit.Generator.csproj"
-                      ReferenceOutputAssembly="false"
-                      PrivateAssets="all" />
+    <ProjectReference Include="..\ADT.DevDailyKit.Generator\ADT.DevDailyKit.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- Bundle generator DLL into NuGet analyzers folder -->
-    <None Include="..\ADT.DevDailyKit.Generator\bin\$(Configuration)\netstandard2.0\ADT.DevDailyKit.Generator.dll"
-          Pack="true"
-          PackagePath="analyzers/dotnet/cs"
-          Visible="false" />
+    <None Include="..\ADT.DevDailyKit.Generator\bin\$(Configuration)\netstandard2.0\ADT.DevDailyKit.Generator.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
 
     <!-- Auto-wire the consumer's appsettings.json and .env for source generation. -->
-    <None Include="buildTransitive\ADT.DevDailyKit.targets"
-          Pack="true"
-          PackagePath="buildTransitive/ADT.DevDailyKit.targets" />
+    <None Include="buildTransitive\ADT.DevDailyKit.targets" Pack="true" PackagePath="buildTransitive/ADT.DevDailyKit.targets" />
   </ItemGroup>
+
   <!-- Keep local dev/test config files out of the NuGet package -->
   <ItemGroup>
     <Content CopyToOutputDirectory="Never" Pack="false" Update="appsettings*.json;.env;.env.*" />
@@ -59,7 +66,6 @@
 
     <None Condition="Exists('icon.png')" Include="icon.png" Pack="true" PackagePath="\" />
     <None Condition="!Exists('icon.png') and Exists('..\..\icon.png')" Include="..\..\icon.png" Pack="true" PackagePath="\" />
-
   </ItemGroup>
 
 </Project>

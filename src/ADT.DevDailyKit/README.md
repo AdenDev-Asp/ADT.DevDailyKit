@@ -1,5 +1,12 @@
 # ADT.DevDailyKit (`DDKit`)
 
+[![NuGet](https://img.shields.io/nuget/v/ADT.DevDailyKit.svg)](https://www.nuget.org/packages/ADT.DevDailyKit/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/AdenDev-Asp/ADT.DevDailyKit/blob/master/LICENSE)
+
+- **Interactive Feature Dashboard:** https://adendev-asp.github.io/ADT.DevDailyKit/
+- **Source Code & Issues (GitHub):** https://github.com/AdenDev-Asp/ADT.DevDailyKit
+- **NuGet Package:** https://www.nuget.org/packages/ADT.DevDailyKit/
+
 A lightweight, high-productivity ASP.NET Core developer toolkit (`.NET 8+`) paired with a self-contained Roslyn Incremental Source Generator (`netstandard2.0`) under the `DDKit` namespace.
 
 It provides:
