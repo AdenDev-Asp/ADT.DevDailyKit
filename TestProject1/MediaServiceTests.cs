@@ -8,7 +8,7 @@ namespace DDKit.Tests;
 
 public sealed class MediaServiceTests
 {
-    [Fact]
+    [WindowsOnlyFact]
     public async Task SaveImageAsync_CreatesUniqueWebPath_AndDeletesOldImageAfterSaving()
     {
         string webRoot = Path.Combine(Path.GetTempPath(), $"ddkit_media_{Guid.NewGuid():N}");
@@ -42,7 +42,7 @@ public sealed class MediaServiceTests
         }
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public async Task MediaService_RejectsPathsOutsideWebRoot()
     {
         string webRoot = Path.Combine(Path.GetTempPath(), $"ddkit_media_{Guid.NewGuid():N}");

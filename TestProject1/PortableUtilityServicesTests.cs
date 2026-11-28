@@ -11,16 +11,7 @@ using Xunit;
 
 namespace DDKit.Tests;
 
-public sealed class WindowsOnlyFactAttribute : FactAttribute
-{
-    public WindowsOnlyFactAttribute()
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            Skip = "ReportViewerCore.NETCore relies on System.Drawing.Common (GDI+), which is only supported on Windows.";
-        }
-    }
-}
+
 
 public sealed class PortableUtilityServicesTests
 {
