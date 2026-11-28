@@ -5,7 +5,7 @@ A lightweight, high-productivity ASP.NET Core developer toolkit (`.NET 8+`) pair
 It provides:
 - **Explicit, predictable DI registration (`IDDKit`)** via `builder.Services.AddDDKit(...)` paired with MSBuild `.targets` (`build` & `buildTransitive`) for source-generated config discovery
 - **Strongly-typed, mutable configuration (`appSettings` & `env`)** with file persistence (`SaveAppSettingsAsync()` / `SaveEnvAsync()`)
-- **Reusable helper services** grouped cleanly on `IDDKit`, including data conversion, mapping, session/cookies, HTML, enums, paging, JSON, mail, PDF reports, tokens, time zones, and QR codes
+- **Reusable helper services** grouped cleanly on `IDDKit`, including data conversion, mapping, session/cookies, HTML, enums, paging, JSON, mail, PDF reports, tokens, media storage, time zones, and QR codes
 
 ---
 
@@ -95,6 +95,15 @@ export DDKIT_ENV_PATH="/app/config/.env"
 ```
 
 ---
+
+## Service Categories
+
+- **Configuration:** `appSettings`, `env`
+- **Data, mapping and serialization:** `dataTable`, `mapper`, `paging`, `json`
+- **Web and localization:** `sessionCookie`, `html`, `enums`
+- **Security and tokens:** `encoding` (JWT, expired-token validation, data protection, OTP, refresh tokens)
+- **Communication and reporting:** `email`, `pdfReports`
+- **Media and general utilities:** `media`, `timeZones`, `qrCodes`
 
 ## Use Cases & Code Examples for All Toolkit Services
 
@@ -281,18 +290,21 @@ public enum OrderStatus
     Shipped = 3
 }
 
-app.MapGet("/orders/statuses", (IDDKit ddKit) =>
+app.MapGet("/orders/statuses", (IDDKit ddKit, IStringLocalizer<SharedResource> localizer) =>
 {
-    var label = ddKit.enums.GetName(OrderStatus.Paid);
+    var label = ddKit.enums.GetName(OrderStatus.Paid, localizer);
     var value = ddKit.enums.GetValue(OrderStatus.Paid);
+    var localizedOptions = ddKit.enums.GetOptions(localizer);
     var options = ddKit.enums.GetOptions<OrderStatus>();
 
-    return Results.Ok(new { label, value, options });
+    return Results.Ok(new { label, value, localizedOptions, options });
 });
 ```
 
+`GetName`, `GetOptions`, and `GetList` accept an optional `IStringLocalizer`. With a localizer, the service looks up `[Display(Name = "...")]` first, then the enum member name; without one, it returns the display name or member name without localization. For example, `ddKit.enums.GetName(OrderStatus.Paid, localizer)` and `ddKit.enums.GetOptions(localizer)` return localized labels when matching resources exist.
+
 *Key Notes:*
-- Centralizing enum option generation keeps backend APIs and UI select controls consistent.
+- Centralizing enum option generation keeps backend options and UI select controls consistent, with or without localization.
 
 ### 8. `ddKit.paging`
 
@@ -322,7 +334,7 @@ These services accept application-specific values from the caller instead of emb
 
 ### `ddKit.encoding`
 
-Build the complete claim set in the consuming application, then pass it to the JWT utility. The utility does not add application-specific identity, role, or session claims.
+Build the complete claim set in the consuming application, then pass it to the JWT utility. The utility does not add application-specific identity, role, or session claims. When `appsettings.json` contains a `JwtConfig` section with `SigningKey`, `Issuer`, `Audience`, and optional `ExpiryMinutes`, the source generator makes that section implement `IJwtConfiguration`:
 
 ```csharp
 var claims = new[]
@@ -331,19 +343,28 @@ var claims = new[]
     new Claim("tenant", tenantId)
 };
 
-string jwt = ddKit.encoding.CreateJwtToken(
-    claims,
-    signingKey,
-    issuer,
-    audience,
-    DateTime.UtcNow.AddMinutes(30));
+// Generated configuration from appsettings.json
+string jwt = ddKit.encoding.CreateJwtToken(claims, ddKit.appSettings.JwtConfig);
+
+// Or pass caller-owned configuration when no generated section is used
+IJwtConfiguration jwtSettings = new JwtConfiguration
+{
+    SigningKey = signingKey,
+    Issuer = issuer,
+    Audience = audience,
+    ExpiryMinutes = 30
+};
+string customJwt = ddKit.encoding.CreateJwtToken(claims, jwtSettings);
+
+// Validate signature, issuer, and audience while intentionally ignoring expiration
+ClaimsPrincipal principal = ddKit.encoding.GetPrincipalFromExpiredToken(expiredToken, jwtSettings);
 ```
 
-`signingKey` must contain at least 32 UTF-8 bytes and the expiration must be UTC. The service also provides cryptographically random numeric OTPs and Base64 refresh tokens. Keep signing keys in a secure configuration provider.
+The signing key must contain at least 32 UTF-8 bytes. `Protect` and `Unprotect` are aliases for the existing query-protection behavior and use ASP.NET Core Data Protection. The service also provides cryptographically random numeric OTPs and Base64 refresh tokens. Keep signing keys in a secure configuration provider.
 
 ### `ddKit.email`
 
-Compose the message, sender identity, recipients, body, and attachments in the app; provide SMTP connection settings to the toolkit when sending:
+Compose the message, sender identity, recipients, body, and attachments in the app. A generated `SmtpConfig` section (`Host`, `Port`, `EnableSsl`, and optional authentication fields) can be passed directly; otherwise, supply `SmtpEmailOptions` or your own `ISmtpEmailConfiguration` implementation:
 
 ```csharp
 using var message = new MailMessage(fromAddress, recipient, subject, htmlBody)
@@ -352,6 +373,10 @@ using var message = new MailMessage(fromAddress, recipient, subject, htmlBody)
 };
 message.Attachments.Add(new Attachment(attachmentPath));
 
+// Use generated appsettings configuration
+await ddKit.email.SendAsync(message, ddKit.appSettings.SmtpConfig);
+
+// Or provide caller-defined SMTP settings
 await ddKit.email.SendAsync(message, new SmtpEmailOptions
 {
     Host = smtpHost,
@@ -374,6 +399,17 @@ string pdfPath = await ddKit.pdfReports.GeneratePdfAsync(
     Path.Combine(environment.WebRootPath, "Downloads"),
     outputFileName: "Invoice-2026-0042");
 ```
+
+### `ddKit.media`
+
+Save uploaded files beneath the current ASP.NET Core web root and optionally remove a previous image. The service returns a web-root-relative URL and rejects paths that escape `wwwroot`:
+
+```csharp
+string imageUrl = await ddKit.media.SaveImageAsync("OrgAssets/OrgUser", uploadedImage, oldImageUrl);
+bool deleted = await ddKit.media.DeleteImageAsync(imageUrl);
+```
+
+Validate the uploaded file's type and size according to your application's requirements before saving it. Media operations require a configured ASP.NET Core web root.
 
 ### `ddKit.timeZones` and `ddKit.qrCodes`
 

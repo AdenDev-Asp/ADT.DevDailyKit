@@ -88,10 +88,26 @@ var claims = new[]
     new Claim("sub", userId),
     new Claim("tenant", tenantId)
 };
-string jwt = ddKit.encoding.CreateJwtToken(claims, signingKey, issuer, audience, DateTime.UtcNow.AddMinutes(30));
 
-// Compose email and attachments in the app; SMTP settings are supplied when sending.
+// Use generated appsettings JwtConfig, or supply an application-owned configuration object.
+string jwt = ddKit.encoding.CreateJwtToken(claims, ddKit.appSettings.JwtConfig);
+IJwtConfiguration jwtSettings = new JwtConfiguration
+{
+    SigningKey = signingKey,
+    Issuer = issuer,
+    Audience = audience,
+    ExpiryMinutes = 30
+};
+string customJwt = ddKit.encoding.CreateJwtToken(claims, jwtSettings);
+ClaimsPrincipal principal = ddKit.encoding.GetPrincipalFromExpiredToken(expiredToken, jwtSettings);
+
+// Protect/Unprotect use the existing ASP.NET Core Data Protection query purpose.
+string protectedValue = ddKit.encoding.Protect("id=42&mode=edit");
+string originalValue = ddKit.encoding.Unprotect(protectedValue);
+
+// Compose email and attachments in the app; use generated or caller-defined SMTP settings.
 using var message = new MailMessage(fromAddress, recipient, subject, htmlBody) { IsBodyHtml = true };
+await ddKit.email.SendAsync(message, ddKit.appSettings.SmtpConfig);
 await ddKit.email.SendAsync(message, new SmtpEmailOptions
 {
     Host = smtpHost,
@@ -106,6 +122,10 @@ string pdfPath = await ddKit.pdfReports.GeneratePdfAsync(
     new[] { new ReportDataSource("ReportData", reportRows) },
     outputFolder,
     outputFileName: "Report-2026-001");
+
+// Media paths are relative to wwwroot; validate file type and size in the application.
+string imageUrl = await ddKit.media.SaveImageAsync("OrgAssets/OrgUser", uploadedImage, oldImageUrl);
+bool deleted = await ddKit.media.DeleteImageAsync(imageUrl);
 
 DateTimeOffset localTime = ddKit.timeZones.FromUtc(DateTimeOffset.UtcNow, userTimeZone);
 string qrDataUri = ddKit.qrCodes.CreatePngDataUri("https://example.com");

@@ -239,6 +239,13 @@ namespace DDKit.Generator
             sb.AppendLine($"{indent}/// Strongly-typed configuration section for <c>{escapedClassName}</c>.");
             sb.AppendLine($"{indent}/// </summary>");
             string interfaceList = indentLevel == 0 ? " : global::DDKit.IDDKitAppSettingsSection" : string.Empty;
+            bool implementsJwtConfiguration = IsJwtConfigurationSection(node);
+            bool implementsSmtpConfiguration = IsSmtpConfigurationSection(node);
+            if (implementsJwtConfiguration)
+                interfaceList += interfaceList.Length == 0 ? " : global::DDKit.IJwtConfiguration" : ", global::DDKit.IJwtConfiguration";
+            if (implementsSmtpConfiguration)
+                interfaceList += interfaceList.Length == 0 ? " : global::DDKit.ISmtpEmailConfiguration" : ", global::DDKit.ISmtpEmailConfiguration";
+
             sb.AppendLine($"{indent}public sealed class {node.ClassName}{interfaceList}");
             sb.AppendLine($"{indent}{{");
 
@@ -265,6 +272,30 @@ namespace DDKit.Generator
                 sb.AppendLine($"{inner}/// Gets or sets the <c>{escapedPath}</c> configuration value.");
                 sb.AppendLine($"{inner}/// </summary>");
                 sb.AppendLine($"{inner}public {prop.CSharpType} {prop.PropertyName} {{ get; set; }} = {prop.DefaultLiteral};");
+                sb.AppendLine();
+            }
+
+            if (implementsJwtConfiguration)
+            {
+                EmitConfigurationInterfaceProperty(sb, inner, node, "global::DDKit.IJwtConfiguration.SigningKey", "string", "SigningKey");
+                EmitConfigurationInterfaceProperty(sb, inner, node, "global::DDKit.IJwtConfiguration.Issuer", "string", "Issuer");
+                EmitConfigurationInterfaceProperty(sb, inner, node, "global::DDKit.IJwtConfiguration.Audience", "string", "Audience");
+                if (TryFindProperty(node, "ExpiryMinutes", out var expiryProperty) && expiryProperty.CSharpType == "int")
+                    EmitConfigurationInterfaceProperty(sb, inner, node, "global::DDKit.IJwtConfiguration.ExpiryMinutes", "int", "ExpiryMinutes");
+                sb.AppendLine();
+            }
+
+            if (implementsSmtpConfiguration)
+            {
+                EmitConfigurationInterfaceProperty(sb, inner, node, "global::DDKit.ISmtpEmailConfiguration.Host", "string", "Host");
+                EmitConfigurationInterfaceProperty(sb, inner, node, "global::DDKit.ISmtpEmailConfiguration.Port", "int", "Port");
+                EmitConfigurationInterfaceProperty(sb, inner, node, "global::DDKit.ISmtpEmailConfiguration.EnableSsl", "bool", "EnableSsl");
+                if (TryFindProperty(node, "UseDefaultCredentials", out var defaultCredentialsProperty) && defaultCredentialsProperty.CSharpType == "bool")
+                    EmitConfigurationInterfaceProperty(sb, inner, node, "global::DDKit.ISmtpEmailConfiguration.UseDefaultCredentials", "bool", "UseDefaultCredentials");
+                if (TryFindProperty(node, "UserName", out var userNameProperty) && userNameProperty.CSharpType == "string")
+                    EmitConfigurationInterfaceProperty(sb, inner, node, "global::DDKit.ISmtpEmailConfiguration.UserName", "string?", "UserName");
+                if (TryFindProperty(node, "Password", out var passwordProperty) && passwordProperty.CSharpType == "string")
+                    EmitConfigurationInterfaceProperty(sb, inner, node, "global::DDKit.ISmtpEmailConfiguration.Password", "string?", "Password");
                 sb.AppendLine();
             }
 
@@ -334,6 +365,66 @@ namespace DDKit.Generator
 
             sb.AppendLine($"{inner}}}");
             sb.AppendLine($"{indent}}}");
+        }
+
+        private static bool IsJwtConfigurationSection(JsonObjectNode node)
+        {
+            if (!IsConfigurationSection(node.SectionPath, "JwtConfig"))
+                return false;
+
+            return HasProperty(node, "SigningKey", "string") &&
+                   HasProperty(node, "Issuer", "string") &&
+                   HasProperty(node, "Audience", "string");
+        }
+
+        private static bool IsSmtpConfigurationSection(JsonObjectNode node)
+        {
+            if (!IsConfigurationSection(node.SectionPath, "SmtpConfig"))
+                return false;
+
+            return HasProperty(node, "Host", "string") &&
+                   HasProperty(node, "Port", "int") &&
+                   HasProperty(node, "EnableSsl", "bool");
+        }
+
+        private static bool IsConfigurationSection(string sectionPath, string expectedName)
+        {
+            int separatorIndex = sectionPath.LastIndexOf(':');
+            string sectionName = separatorIndex < 0 ? sectionPath : sectionPath.Substring(separatorIndex + 1);
+            return sectionName.Equals(expectedName, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool HasProperty(JsonObjectNode node, string propertyName, string expectedType)
+            => TryFindProperty(node, propertyName, out var property) && property.CSharpType == expectedType;
+
+        private static bool TryFindProperty(JsonObjectNode node, string propertyName, out JsonPropertyNode property)
+        {
+            foreach (var candidate in node.Properties)
+            {
+                if (candidate.PropertyName.Equals(propertyName, StringComparison.OrdinalIgnoreCase))
+                {
+                    property = candidate;
+                    return true;
+                }
+            }
+
+            property = null!;
+            return false;
+        }
+
+        private static void EmitConfigurationInterfaceProperty(
+            StringBuilder sb,
+            string indent,
+            JsonObjectNode node,
+            string interfaceProperty,
+            string interfaceType,
+            string configProperty)
+        {
+            if (TryFindProperty(node, configProperty, out var property) &&
+                (property.CSharpType == interfaceType || (interfaceType == "string?" && property.CSharpType == "string")))
+            {
+                sb.AppendLine($"{indent}{interfaceType} {interfaceProperty} => {property.PropertyName};");
+            }
         }
 
         private static string EscapeXmlDoc(string? value)

@@ -43,6 +43,15 @@ public sealed class DDKitRegistrationAndPersistenceTests
         Assert.Same(typed.encoding, scope.ServiceProvider.GetRequiredService<IEncodingUtilityService>());
         Assert.Same(typed.timeZones, scope.ServiceProvider.GetRequiredService<ITimeZoneService>());
         Assert.Same(typed.qrCodes, scope.ServiceProvider.GetRequiredService<IQrCodeService>());
+        Assert.Same(typed.media, scope.ServiceProvider.GetRequiredService<IMediaService>());
+        Assert.IsAssignableFrom<IJwtConfiguration>(typed.appSettings.JwtConfig);
+        Assert.IsAssignableFrom<ISmtpEmailConfiguration>(typed.appSettings.SmtpConfig);
+        Assert.Equal("DDKit.Tests", typed.appSettings.JwtConfig.Issuer);
+        Assert.Equal("smtp.example.test", typed.appSettings.SmtpConfig.Host);
+
+        string jwt = typed.encoding.CreateJwtToken(new[] { new System.Security.Claims.Claim("sub", "typed-user") }, typed.appSettings.JwtConfig);
+        Assert.Contains(typed.encoding.GetPrincipalFromExpiredToken(jwt, typed.appSettings.JwtConfig).Claims,
+            claim => claim.Value == "typed-user");
     }
 
     [Fact]

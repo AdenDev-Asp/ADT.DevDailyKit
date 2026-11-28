@@ -117,6 +117,7 @@ public static class DDKitServiceCollectionExtensions
         services.AddSingleton<IEncodingUtilityService, EncodingUtilityService>();
         services.AddSingleton<ITimeZoneService, TimeZoneService>();
         services.AddSingleton<IQrCodeService, QrCodeService>();
+        services.AddSingleton<IMediaService, MediaService>();
 
         services.AddScoped<IDDKit<TAppSettings, TEnv>>(sp =>
         {
@@ -141,6 +142,7 @@ public static class DDKitServiceCollectionExtensions
                 encoding: sp.GetRequiredService<IEncodingUtilityService>(),
                 timeZones: sp.GetRequiredService<ITimeZoneService>(),
                 qrCodes: sp.GetRequiredService<IQrCodeService>(),
+                media: sp.GetRequiredService<IMediaService>(),
                 persistAppSettingsAsync: (app, ct) => PersistAppSettingsAsync(app, options.AppSettingsPath, ct),
                 persistEnvAsync: (envSec, ct) => PersistEnvAsync(envSec, options.EnvFilePath, ct),
                 reloadAsync: ct => ReloadConfigAsync(configuration, options, appSettingsSection, envSection, ct));

@@ -16,8 +16,30 @@ using System.Threading.Tasks;
 
 namespace DDKit;
 
+/// <summary>SMTP configuration contract accepted by the email service.</summary>
+public interface ISmtpEmailConfiguration
+{
+    /// <summary>Gets the SMTP server host name.</summary>
+    string Host { get; }
+
+    /// <summary>Gets the SMTP server port.</summary>
+    int Port { get; }
+
+    /// <summary>Gets whether the connection uses SSL/TLS.</summary>
+    bool EnableSsl { get; }
+
+    /// <summary>Gets whether default network credentials are used.</summary>
+    bool UseDefaultCredentials => false;
+
+    /// <summary>Gets the SMTP user name, when configured.</summary>
+    string? UserName => null;
+
+    /// <summary>Gets the SMTP password, when configured.</summary>
+    string? Password => null;
+}
+
 /// <summary>SMTP server settings used to send a message.</summary>
-public sealed class SmtpEmailOptions
+public sealed class SmtpEmailOptions : ISmtpEmailConfiguration
 {
     /// <summary>Gets or sets the SMTP server host name.</summary>
     public string Host { get; set; } = string.Empty;
@@ -31,7 +53,13 @@ public sealed class SmtpEmailOptions
     /// <summary>Gets or sets whether default network credentials are used.</summary>
     public bool UseDefaultCredentials { get; set; }
 
-    /// <summary>Gets or sets the credentials used when default credentials are disabled.</summary>
+    /// <summary>Gets or sets the SMTP user name.</summary>
+    public string? UserName { get; set; }
+
+    /// <summary>Gets or sets the SMTP password.</summary>
+    public string? Password { get; set; }
+
+    /// <summary>Gets or sets explicit credentials, taking precedence over <see cref="UserName"/> and <see cref="Password"/>.</summary>
     public NetworkCredential? Credentials { get; set; }
 }
 
@@ -40,10 +68,10 @@ public interface IEmailService
 {
     /// <summary>Sends a message using the supplied SMTP settings.</summary>
     /// <param name="message">The message, including sender, recipients, body, and optional attachments.</param>
-    /// <param name="options">SMTP host, port, TLS, and authentication settings.</param>
+    /// <param name="options">SMTP host, port, TLS, and authentication settings. This can be generated from an appsettings <c>SmtpConfig</c> section or supplied by the caller.</param>
     /// <param name="cancellationToken">A token used to cancel the send operation.</param>
     /// <returns>A task that represents the asynchronous send operation.</returns>
-    Task SendAsync(MailMessage message, SmtpEmailOptions options, CancellationToken cancellationToken = default);
+    Task SendAsync(MailMessage message, ISmtpEmailConfiguration options, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Generates PDF files from caller-supplied RDLC reports.</summary>
@@ -64,6 +92,38 @@ public interface IPdfReportService
         CancellationToken cancellationToken = default);
 }
 
+/// <summary>JWT signing and validation settings accepted by the encoding service.</summary>
+public interface IJwtConfiguration
+{
+    /// <summary>Gets the UTF-8 symmetric signing key (at least 32 bytes).</summary>
+    string SigningKey { get; }
+
+    /// <summary>Gets the token issuer.</summary>
+    string Issuer { get; }
+
+    /// <summary>Gets the token audience.</summary>
+    string Audience { get; }
+
+    /// <summary>Gets the token lifetime in minutes.</summary>
+    int ExpiryMinutes => 60;
+}
+
+/// <summary>JWT signing and validation settings for applications without generated appsettings sections.</summary>
+public sealed class JwtConfiguration : IJwtConfiguration
+{
+    /// <inheritdoc />
+    public string SigningKey { get; set; } = string.Empty;
+
+    /// <inheritdoc />
+    public string Issuer { get; set; } = string.Empty;
+
+    /// <inheritdoc />
+    public string Audience { get; set; } = string.Empty;
+
+    /// <inheritdoc />
+    public int ExpiryMinutes { get; set; } = 60;
+}
+
 /// <summary>Creates JWTs from caller-defined claims and cryptographically random tokens.</summary>
 public interface IEncodingUtilityService
 {
@@ -75,6 +135,28 @@ public interface IEncodingUtilityService
     /// <param name="expiresUtc">The token expiration instant in UTC.</param>
     /// <returns>The serialized signed JWT.</returns>
     string CreateJwtToken(IEnumerable<Claim> claims, string signingKey, string issuer, string audience, DateTime expiresUtc);
+
+    /// <summary>Creates a signed JWT using the supplied JWT configuration and its configured lifetime.</summary>
+    /// <param name="claims">The complete set of claims to include in the token.</param>
+    /// <param name="configuration">JWT settings from a generated <c>JwtConfig</c> section or caller-defined configuration.</param>
+    /// <returns>The serialized signed JWT.</returns>
+    string CreateJwtToken(IEnumerable<Claim> claims, IJwtConfiguration configuration);
+
+    /// <summary>Validates an expired JWT's signature, issuer, and audience and returns its principal.</summary>
+    /// <param name="expiredToken">The JWT to validate. Expiration is deliberately not enforced.</param>
+    /// <param name="configuration">The JWT configuration used to create the token.</param>
+    /// <returns>The principal represented by the validated token.</returns>
+    ClaimsPrincipal GetPrincipalFromExpiredToken(string expiredToken, IJwtConfiguration configuration);
+
+    /// <summary>Protects a string with ASP.NET Core Data Protection using the same purpose as <see cref="IHtmlCodecService.ProtectQuery"/>.</summary>
+    /// <param name="value">The value to protect.</param>
+    /// <returns>A URL-safe protected token.</returns>
+    string Protect(string? value);
+
+    /// <summary>Unprotects a string created by <see cref="Protect"/>.</summary>
+    /// <param name="protectedValue">The protected token.</param>
+    /// <returns>The original value.</returns>
+    string Unprotect(string? protectedValue);
 
     /// <summary>Generates a cryptographically random numeric one-time password.</summary>
     /// <param name="length">The number of decimal digits.</param>
@@ -117,7 +199,7 @@ public interface IQrCodeService
 public sealed class EmailService : IEmailService
 {
     /// <inheritdoc />
-    public async Task SendAsync(MailMessage message, SmtpEmailOptions options, CancellationToken cancellationToken = default)
+    public async Task SendAsync(MailMessage message, ISmtpEmailConfiguration options, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(message);
         ArgumentNullException.ThrowIfNull(options);
@@ -131,8 +213,13 @@ public sealed class EmailService : IEmailService
             UseDefaultCredentials = options.UseDefaultCredentials
         };
 
-        if (!options.UseDefaultCredentials && options.Credentials is not null)
-            smtp.Credentials = options.Credentials;
+        if (!options.UseDefaultCredentials)
+        {
+            if (options is SmtpEmailOptions { Credentials: not null } emailOptions)
+                smtp.Credentials = emailOptions.Credentials;
+            else if (!string.IsNullOrWhiteSpace(options.UserName))
+                smtp.Credentials = new NetworkCredential(options.UserName, options.Password);
+        }
 
         await smtp.SendMailAsync(message, cancellationToken).ConfigureAwait(false);
     }
@@ -229,6 +316,60 @@ public sealed class PdfReportService : IPdfReportService
 /// <summary>Default implementation of <see cref="IEncodingUtilityService"/>.</summary>
 public sealed class EncodingUtilityService : IEncodingUtilityService
 {
+    private readonly IHtmlCodecService _htmlCodecService;
+
+    /// <summary>Initializes the utility service with the toolkit's shared data-protection codec.</summary>
+    public EncodingUtilityService(IHtmlCodecService htmlCodecService)
+    {
+        _htmlCodecService = htmlCodecService ?? throw new ArgumentNullException(nameof(htmlCodecService));
+    }
+
+    /// <inheritdoc />
+    public string CreateJwtToken(IEnumerable<Claim> claims, IJwtConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        if (configuration.ExpiryMinutes <= 0)
+            throw new ArgumentOutOfRangeException(nameof(configuration), "The JWT expiration must be greater than zero minutes.");
+
+        return CreateJwtToken(claims, configuration.SigningKey, configuration.Issuer, configuration.Audience,
+            DateTime.UtcNow.AddMinutes(configuration.ExpiryMinutes));
+    }
+
+    /// <inheritdoc />
+    public ClaimsPrincipal GetPrincipalFromExpiredToken(string expiredToken, IJwtConfiguration configuration)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expiredToken);
+        ArgumentNullException.ThrowIfNull(configuration);
+        byte[] keyBytes = GetSigningKeyBytes(configuration.SigningKey);
+
+        var validationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = configuration.Issuer,
+            ValidateAudience = true,
+            ValidAudience = configuration.Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(keyBytes),
+            ValidateLifetime = false,
+            ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 }
+        };
+
+        var principal = new JwtSecurityTokenHandler().ValidateToken(expiredToken, validationParameters, out SecurityToken validatedToken);
+        if (validatedToken is not JwtSecurityToken jwtToken ||
+            !string.Equals(jwtToken.Header.Alg, SecurityAlgorithms.HmacSha256, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new SecurityTokenException("The token is not signed with the expected HMAC SHA-256 algorithm.");
+        }
+
+        return principal;
+    }
+
+    /// <inheritdoc />
+    public string Protect(string? value) => _htmlCodecService.ProtectQuery(value);
+
+    /// <inheritdoc />
+    public string Unprotect(string? protectedValue) => _htmlCodecService.UnprotectQuery(protectedValue);
+
     /// <inheritdoc />
     public string CreateJwtToken(IEnumerable<Claim> claims, string signingKey, string issuer, string audience, DateTime expiresUtc)
     {
@@ -239,9 +380,7 @@ public sealed class EncodingUtilityService : IEncodingUtilityService
         if (expiresUtc.Kind != DateTimeKind.Utc)
             throw new ArgumentException("The token expiration must be specified in UTC.", nameof(expiresUtc));
 
-        byte[] keyBytes = Encoding.UTF8.GetBytes(signingKey);
-        if (keyBytes.Length < 32)
-            throw new ArgumentException("The signing key must contain at least 32 UTF-8 bytes.", nameof(signingKey));
+        byte[] keyBytes = GetSigningKeyBytes(signingKey);
 
         var token = new JwtSecurityToken(
             issuer,
@@ -251,6 +390,15 @@ public sealed class EncodingUtilityService : IEncodingUtilityService
             signingCredentials: new SigningCredentials(new SymmetricSecurityKey(keyBytes), SecurityAlgorithms.HmacSha256));
 
         return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    private static byte[] GetSigningKeyBytes(string signingKey)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(signingKey);
+        byte[] keyBytes = Encoding.UTF8.GetBytes(signingKey);
+        if (keyBytes.Length < 32)
+            throw new ArgumentException("The signing key must contain at least 32 UTF-8 bytes.", nameof(signingKey));
+        return keyBytes;
     }
 
     /// <inheritdoc />

@@ -4,4 +4,5 @@
     <Project Path="src/ADT.DevDailyKit/ADT.DevDailyKit.csproj" />
     <Project Path="TestProject1/TestProject1.csproj" Id="dafc913e-d996-4326-82c5-61f70c857297" />
   </Folder>
+  <Project Path="samples/DevDailyKitMvcDemo/DevDailyKitMvcDemo.csproj" />
 </Solution>

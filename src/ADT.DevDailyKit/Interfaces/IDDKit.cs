@@ -22,12 +22,20 @@ public interface IDDKit
     /// <summary>Gets the generated environment configuration section.</summary>
     IDDKitEnvSection env { get; }
 
+    // Data, mapping, and serialization
     /// <summary>Gets the service for converting between <see cref="DataTable"/> and object lists.</summary>
     IDataTableService dataTable { get; }
 
     /// <summary>Gets the service for mapping object properties.</summary>
     IMappingService mapper { get; }
 
+    /// <summary>Gets the service for normalizing and applying pagination.</summary>
+    IPagingService paging { get; }
+
+    /// <summary>Gets the service for JSON serialization and deserialization.</summary>
+    IJsonService json { get; }
+
+    // Web and localization
     /// <summary>Gets the service for accessing the current request's session and cookies.</summary>
     ISessionCookieService sessionCookie { get; }
 
@@ -37,25 +45,25 @@ public interface IDDKit
     /// <summary>Gets the service for reading enum names, values, and options.</summary>
     IEnumService enums { get; }
 
-    /// <summary>Gets the service for normalizing and applying pagination.</summary>
-    IPagingService paging { get; }
+    // Security and encoding
+    /// <summary>Gets the service for creating JWTs, protecting values, and generating secure random tokens.</summary>
+    IEncodingUtilityService encoding { get; }
 
-    /// <summary>Gets the service for JSON serialization and deserialization.</summary>
-    IJsonService json { get; }
-
+    // Communication and reporting
     /// <summary>Gets the service for sending caller-composed SMTP messages.</summary>
     IEmailService email { get; }
 
     /// <summary>Gets the service for generating PDFs from RDLC reports.</summary>
     IPdfReportService pdfReports { get; }
 
-    /// <summary>Gets the service for creating JWTs and secure random tokens.</summary>
-    IEncodingUtilityService encoding { get; }
+    // Media and general utilities
+    /// <summary>Gets the service for storing and deleting files in the application's web root.</summary>
+    IMediaService media { get; }
 
     /// <summary>Gets the service for caller-selected time-zone conversions.</summary>
     ITimeZoneService timeZones { get; }
 
-    /// <summary>Gets the service for generating QR code images.</summary>
+    /// <summary>Gets the service for generating QR codes.</summary>
     IQrCodeService qrCodes { get; }
 
     /// <summary>Persists the current appsettings values.</summary>
@@ -110,6 +118,7 @@ public class DDKitRoot : IDDKit
     /// <param name="encoding">The token and encoding utility service.</param>
     /// <param name="timeZones">The time-zone conversion service.</param>
     /// <param name="qrCodes">The QR code generation service.</param>
+    /// <param name="media">The web-root media service.</param>
     /// <param name="persistAppSettingsAsync">Optional callback used to persist appsettings.</param>
     /// <param name="persistEnvAsync">Optional callback used to persist environment values.</param>
     /// <param name="reloadAsync">Optional callback used to reload configuration values.</param>
@@ -128,6 +137,7 @@ public class DDKitRoot : IDDKit
         IEncodingUtilityService encoding,
         ITimeZoneService timeZones,
         IQrCodeService qrCodes,
+        IMediaService media,
         Func<IDDKitAppSettingsSection, CancellationToken, Task>? persistAppSettingsAsync = null,
         Func<IDDKitEnvSection, CancellationToken, Task>? persistEnvAsync = null,
         Func<CancellationToken, Task>? reloadAsync = null)
@@ -146,6 +156,7 @@ public class DDKitRoot : IDDKit
         this.encoding = encoding ?? throw new ArgumentNullException(nameof(encoding));
         this.timeZones = timeZones ?? throw new ArgumentNullException(nameof(timeZones));
         this.qrCodes = qrCodes ?? throw new ArgumentNullException(nameof(qrCodes));
+        this.media = media ?? throw new ArgumentNullException(nameof(media));
 
         _persistAppSettingsAsync = persistAppSettingsAsync ?? ((_, _) => Task.CompletedTask);
         _persistEnvAsync = persistEnvAsync ?? ((_, _) => Task.CompletedTask);
@@ -195,6 +206,9 @@ public class DDKitRoot : IDDKit
     public IQrCodeService qrCodes { get; }
 
     /// <inheritdoc />
+    public IMediaService media { get; }
+
+    /// <inheritdoc />
     public Task SaveAppSettingsAsync(CancellationToken cancellationToken = default)
         => _persistAppSettingsAsync(appSettings, cancellationToken);
 
@@ -232,6 +246,7 @@ public sealed class DDKitRoot<TAppSettings, TEnv> : DDKitRoot, IDDKit<TAppSettin
     /// <param name="encoding">The token and encoding utility service.</param>
     /// <param name="timeZones">The time-zone conversion service.</param>
     /// <param name="qrCodes">The QR code generation service.</param>
+    /// <param name="media">The web-root media service.</param>
     /// <param name="persistAppSettingsAsync">Callback used to persist appsettings.</param>
     /// <param name="persistEnvAsync">Callback used to persist environment values.</param>
     /// <param name="reloadAsync">Callback used to reload configuration values.</param>
@@ -250,11 +265,12 @@ public sealed class DDKitRoot<TAppSettings, TEnv> : DDKitRoot, IDDKit<TAppSettin
         IEncodingUtilityService encoding,
         ITimeZoneService timeZones,
         IQrCodeService qrCodes,
+        IMediaService media,
         Func<IDDKitAppSettingsSection, CancellationToken, Task> persistAppSettingsAsync,
         Func<IDDKitEnvSection, CancellationToken, Task> persistEnvAsync,
         Func<CancellationToken, Task> reloadAsync)
         : base(appSettings, env, dataTable, mapper, sessionCookie, html, enums, paging, json,
-            email, pdfReports, encoding, timeZones, qrCodes,
+            email, pdfReports, encoding, timeZones, qrCodes, media,
             persistAppSettingsAsync, persistEnvAsync, reloadAsync)
     {
         TypedAppSettings = appSettings;

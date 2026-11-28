@@ -4,7 +4,9 @@ using System.Linq;
 using System.Net.Mail;
 using System.Security.Claims;
 using System.IdentityModel.Tokens.Jwt;
+using Microsoft.IdentityModel.Tokens;
 using DDKit;
+using Moq;
 using Xunit;
 
 namespace DDKit.Tests;
@@ -14,7 +16,7 @@ public sealed class PortableUtilityServicesTests
     [Fact]
     public void CreateJwtToken_UsesOnlyCallerSuppliedClaims()
     {
-        var service = new EncodingUtilityService();
+        var service = CreateEncodingService();
         var suppliedClaims = new[]
         {
             new Claim("customer_id", "42"),
@@ -40,7 +42,7 @@ public sealed class PortableUtilityServicesTests
     [Fact]
     public void TokenGenerators_ReturnRequestedCryptographicTokenLengths()
     {
-        var service = new EncodingUtilityService();
+        var service = CreateEncodingService();
 
         string otp = service.GenerateOtp(8);
         byte[] refreshBytes = Convert.FromBase64String(service.GenerateRefreshToken(48));
@@ -48,6 +50,67 @@ public sealed class PortableUtilityServicesTests
         Assert.Equal(8, otp.Length);
         Assert.All(otp, digit => Assert.InRange(digit, '0', '9'));
         Assert.Equal(48, refreshBytes.Length);
+    }
+
+    [Fact]
+    public void CreateJwtToken_UsesCallerConfiguration_AndExpiredPrincipalCanBeValidated()
+    {
+        var service = CreateEncodingService();
+        var configuration = new JwtConfiguration
+        {
+            SigningKey = new string('j', 32),
+            Issuer = "configured-issuer",
+            Audience = "configured-audience",
+            ExpiryMinutes = 5
+        };
+        var claims = new[] { new Claim("sub", "user-17"), new Claim("tenant", "west") };
+        DateTime expiredAt = DateTime.UtcNow.AddMinutes(-10);
+        expiredAt = DateTime.SpecifyKind(expiredAt.AddTicks(-(expiredAt.Ticks % TimeSpan.TicksPerSecond)), DateTimeKind.Utc);
+        string expiredToken = service.CreateJwtToken(claims, configuration.SigningKey, configuration.Issuer, configuration.Audience, expiredAt);
+
+        ClaimsPrincipal principal = service.GetPrincipalFromExpiredToken(expiredToken, configuration);
+        string newToken = service.CreateJwtToken(claims, configuration);
+        var newJwt = new JwtSecurityTokenHandler().ReadJwtToken(newToken);
+
+        Assert.Contains(principal.Claims, claim => claim.Value == "user-17");
+        Assert.Equal(configuration.Issuer, newJwt.Issuer);
+        Assert.Equal(configuration.Audience, Assert.Single(newJwt.Audiences));
+        Assert.True(newJwt.ValidTo > DateTime.UtcNow);
+    }
+
+    [Fact]
+    public void GetPrincipalFromExpiredToken_RejectsWrongSigningConfiguration()
+    {
+        var service = CreateEncodingService();
+        var tokenConfiguration = new JwtConfiguration
+        {
+            SigningKey = new string('a', 32),
+            Issuer = "issuer",
+            Audience = "audience"
+        };
+        string token = service.CreateJwtToken(new[] { new Claim("sub", "user") }, tokenConfiguration);
+        var wrongConfiguration = new JwtConfiguration
+        {
+            SigningKey = new string('b', 32),
+            Issuer = "issuer",
+            Audience = "audience"
+        };
+
+        Assert.ThrowsAny<SecurityTokenException>(() => service.GetPrincipalFromExpiredToken(token, wrongConfiguration));
+    }
+
+    [Fact]
+    public void EncodingProtect_UsesTheExistingQueryProtectionPurpose()
+    {
+        var codec = new Mock<IHtmlCodecService>();
+        codec.Setup(service => service.ProtectQuery("payload")).Returns("protected-payload");
+        codec.Setup(service => service.UnprotectQuery("protected-payload")).Returns("payload");
+        var service = new EncodingUtilityService(codec.Object);
+
+        Assert.Equal("protected-payload", service.Protect("payload"));
+        Assert.Equal("payload", service.Unprotect("protected-payload"));
+        codec.Verify(service => service.ProtectQuery("payload"), Times.Once);
+        codec.Verify(service => service.UnprotectQuery("protected-payload"), Times.Once);
     }
 
     [Fact]
@@ -125,6 +188,9 @@ public sealed class PortableUtilityServicesTests
             Directory.Delete(root, recursive: true);
         }
     }
+
+    private static EncodingUtilityService CreateEncodingService()
+        => new(Mock.Of<IHtmlCodecService>());
 
     private const string MinimalReportDefinition = """
         <?xml version="1.0" encoding="utf-8"?>
