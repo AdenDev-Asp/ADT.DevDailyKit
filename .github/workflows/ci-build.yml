@@ -39,4 +39,4 @@ jobs:
       - name: Build and run unit tests
         run: |
           dotnet build TestProject1/TestProject1.csproj --configuration Release --no-restore
-          dotnet test TestProject1/TestProject1.csproj --configuration Release --no-build --verbosity normal
+          dotnet test TestProject1/TestProject1.csproj --configuration Release --no-build --logger "console;verbosity=normal"
